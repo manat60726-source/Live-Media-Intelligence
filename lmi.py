@@ -25,6 +25,7 @@ def visual_report(path, max_seconds=120):
     previous = None
     last = -1.0
     rows = []
+    metrics = []
     i = 0
     try:
         while i < math.ceil(max_seconds * fps):
@@ -34,14 +35,16 @@ def visual_report(path, max_seconds=120):
             t = i / fps
             gray = cv2.cvtColor(cv2.resize(frame, (160, 90)), cv2.COLOR_BGR2GRAY)
             change = 0.0 if previous is None else float(cv2.absdiff(gray, previous).mean() / 255)
+            row = {"seconds": round(t, 4), "frame": i, "change": round(change, 5), "near_repeat": previous is not None and change < 0.002}
+            metrics.append(row)
             if previous is None or select_frame(t-last, change):
-                rows.append({"seconds": round(t, 4), "frame": i, "change": round(change, 5), "near_repeat": previous is not None and change < 0.002})
+                rows.append(row)
                 last = t
             previous = gray
             i += 1
     finally:
         cap.release()
-    return {"fps": fps, "timestamp_basis": "nominal fps; variable-rate media may drift", "frames_read": i, "selected": rows}
+    return {"fps": fps, "timestamp_basis": "nominal fps; variable-rate media may drift", "frames_read": i, "selected": rows, "frame_metrics": metrics}
 
 
 def audio_report(path, max_seconds=120):
@@ -68,7 +71,7 @@ def main():
         parser.error("Provide a supported local video file")
     if args.output.resolve() == source:
         parser.error("Output must differ from input")
-    report = {"schema_version": 1, "visual": visual_report(source, args.max_seconds), "audio": audio_report(source, args.max_seconds)}
+    report = {"schema_version": 2, "visual": visual_report(source, args.max_seconds), "audio": audio_report(source, args.max_seconds)}
     with args.output.open("x", encoding="utf-8") as out:
         json.dump(report, out, indent=2, allow_nan=False)
 
